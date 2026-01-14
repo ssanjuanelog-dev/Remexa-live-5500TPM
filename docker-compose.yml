@@ -1,0 +1,13 @@
+version: '3.8'
+services:
+  remexa-batcher:
+    build: .
+    environment:
+      - ANCHOR_SECRET=${ANCHOR_SECRET}
+      - STELLAR_NETWORK=public
+    volumes:
+      - ./logs:/app/logs
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
