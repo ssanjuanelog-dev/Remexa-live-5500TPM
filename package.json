@@ -1,0 +1,8 @@
+{
+  "name": "remexa-live-5500tpm",
+  "version": "1.0.0",
+  "description": "Production-ready remittance engine for LatAm — 5,500+ TPM",
+  "scripts": {
+    "test:load": "python3 test/load/simulate_5500_tpm.py"
+  }
+}
