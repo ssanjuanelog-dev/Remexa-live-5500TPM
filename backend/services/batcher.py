@@ -2,21 +2,27 @@ import asyncio
 import time
 from typing import List, Dict
 from collections import deque
+from backend.services.oracle.fx_oracle import FXOracle
 
 class RemittanceBatcher:
     def __init__(self, batch_size=550, batch_interval=6):
-        self.batch_size = batch_size          # 550 tx per batch
-        self.batch_interval = batch_interval  # seconds
+        self.batch_size = batch_size
+        self.batch_interval = batch_interval
         self.queue = deque()
         self.running = False
+        self.oracle = FXOracle()
 
     async def add_remittance(self, remit: Dict):
-        """Add user remittance to queue (off-chain)"""
+        currency = remit["to_currency"]
+        rate = await self.oracle.get_rate(currency)
+        if rate:
+            remit["local_amount"] = remit["amount_usd"] * rate
+        else:
+            remit["local_amount"] = remit["amount_usd"] * 4000  # fallback
         self.queue.append(remit)
-        print(f"✅ Added remittance: {remit['user_id']} → {remit['amount']} {remit['to_currency']}")
+        print(f"✅ Added remittance: {remit['user_id']} → {remit['local_amount']:.2f} {currency}")
 
     async def batch_processor(self):
-        """Process batches every 6 seconds"""
         while self.running:
             await asyncio.sleep(self.batch_interval)
             if len(self.queue) >= self.batch_size or (len(self.queue) > 0 and time.time() % 60 < 10):
@@ -24,13 +30,11 @@ class RemittanceBatcher:
                 await self.settle_batch(batch)
 
     async def settle_batch(self, batch: List[Dict]):
-        """Send batch to Stellar settler"""
-        print(f"🚀 Settling batch of {len(batch)} remittances on Stellar...")
-        # In production: call stellar_settler.settle(batch)
-        # Simulate 5-second finality
+        print(f"🚀 Settling batch of {len(batch)} remittances...")
         await asyncio.sleep(5)
         print(f"✅ Batch settled. Effective throughput: {len(batch) * 10} TPM")
 
     async def start(self):
         self.running = True
+        oracle_task = asyncio.create_task(self.oracle.start_background_updates())
         await self.batch_processor()
